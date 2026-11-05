@@ -120,6 +120,11 @@ tr.r1,tr.r2,tr.r3{background:color-mix(in srgb,var(--brand) 6%,transparent)}
 .ged .ps select{flex:1;min-width:0;padding:5px 4px;font-size:13px}
 .empty{text-align:center;color:var(--muted);padding:40px 10px}
 .banner{background:var(--surface-2);border-radius:12px;padding:10px 14px;font-size:13px;margin:10px 0}
+.timer{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;background:var(--surface);border:2px solid var(--brand);border-radius:14px;padding:10px 16px;margin:10px 0;font-weight:700;color:var(--brown);text-align:center}
+.timer b{font:400 30px/1 var(--f-num);color:var(--brand);font-variant-numeric:tabular-nums;letter-spacing:1px}
+.timer small{font-size:12px;color:var(--muted)}
+.timer.soon{border-color:var(--ng)}.timer.soon b{color:var(--ng)}
+.timer.done{border-color:var(--line);background:var(--ng-soft);color:var(--ng)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--brown);color:var(--bg);padding:9px 18px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
 .toast.show{opacity:1}
 .btn-p{background:var(--brand);color:var(--brand-ink)}
@@ -159,6 +164,7 @@ tr.r1,tr.r2,tr.r3{background:color-mix(in srgb,var(--brand) 6%,transparent)}
     <button id="btnAdmin" class="adm">관리자 로그인</button>
   </nav>
   <div id="status" class="banner" hidden></div>
+  <div class="timer" id="timer" role="timer" aria-live="off" hidden></div>
 
   <!-- 예측하기 -->
   <section class="panel" id="p-pick">
@@ -440,6 +446,13 @@ $('#btnCopy').addEventListener('click',async()=>{const txt=copyText();try{await 
 /* ---------- 시작 ---------- */
 render();
 setInterval(()=>{if(view.tab==='pick')render();},30000);
+function tick(){const el=$('#timer');if(!el)return;const k=view.round,rd=R(k),d=rd.deadline;
+  if(!d||view.tab==='setup'){el.hidden=true;return;}el.hidden=false;const ms=Date.parse(d)-Date.now();
+  if(ms<=0||rd.locked){el.className='timer done';el.innerHTML=`🔒 ${esc(label(k))} 예측이 마감되었습니다`;if(el._closed!==k){el._closed=k;render();}return;}
+  el._closed='';const s=Math.floor(ms/1000),dd=Math.floor(s/86400),hh=Math.floor(s%86400/3600),mm=Math.floor(s%3600/60),ss=s%60,p=n=>String(n).padStart(2,'0');
+  el.className='timer'+(ms<3600000?' soon':'');
+  el.innerHTML=`<span>⏰ ${esc(label(k))} 예측 마감까지</span><b>${dd?dd+'일 ':''}${p(hh)}:${p(mm)}:${p(ss)}</b><small>${esc(dlLabel(k))} 마감</small>`;}
+setInterval(tick,1000);tick();
 (()=>{
   if(!window.firebase||!FB_CONFIG||!FB_CONFIG.apiKey){status('저장소(Firebase)에 연결할 수 없습니다. 잠시 후 새로 고쳐 주세요.');return;}
   firebase.initializeApp(FB_CONFIG); db=firebase.firestore(); const auth=firebase.auth();
