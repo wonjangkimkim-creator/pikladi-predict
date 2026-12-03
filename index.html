@@ -264,7 +264,7 @@ let db=null, admin=false;
 let cfg=null, rounds={nov:null,dec:null}, picks={};
 let view={tab:'pick',round:'nov',rank:'all',ed:'dec'};
 try{const v=JSON.parse(localStorage.getItem('pk_view')||'{}');Object.assign(view,v);}catch(e){}
-if(!ROUNDS.includes(view.round))view.round='nov';if(!ROUNDS.includes(view.ed))view.ed=DV;if(view.rank!=='all'&&!ROUNDS.includes(view.rank))view.rank='all';
+view.round=DV;if(!ROUNDS.includes(view.ed))view.ed=DV;if(view.rank!=='all'&&!ROUNDS.includes(view.rank))view.rank='all';
 function keepView(){try{localStorage.setItem('pk_view',JSON.stringify(view));}catch(e){}}
 let meId=''; try{meId=localStorage.getItem('pk_me')||'';}catch(e){}
 
