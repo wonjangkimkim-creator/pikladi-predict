@@ -210,6 +210,7 @@ tr.r1,tr.r2,tr.r3{background:color-mix(in srgb,var(--brand) 6%,transparent)}
     <div class="tw" style="margin-top:10px"><table id="rankTbl"></table></div>
     <div class="card" id="teamCard">
       <h3>팀전 상금 (1승 = 5,000원)</h3>
+      <p class="note" style="margin-bottom:8px">팀을 섞어 짠 경기(1조·2조 표시)는 팀전 승수에서 빠집니다. 승부예측에는 포함됩니다.</p>
       <div class="tw"><table id="teamTbl"></table></div>
     </div>
     <textarea id="copyBox" hidden readonly style="width:100%;height:160px;margin-top:8px"></textarea>
@@ -251,7 +252,8 @@ tr.r1,tr.r2,tr.r3{background:color-mix(in srgb,var(--brand) 6%,transparent)}
 <div class="toast" id="toast" role="status"></div>
 
 <script>
-const ROUNDS=['nov','dec'];
+const PLAN=({'2':['dec2','플랜B · 성창훈 결석'],'3':['dec3','플랜C · 본부장님 결석'],'4':['dec4','플랜D · 성창훈·본부장님 결석']})[new URLSearchParams(location.search).get('d')]||['dec','플랜A · 전원 참석'];const DV=PLAN[0];const ROUNDS=['nov',DV];
+document.querySelector('#rankSeg [data-r="dec"]').dataset.r=DV;document.querySelector('.top p').textContent='12월 '+PLAN[1]+' · 11월 + 12월 통합 · TOP3 총상금 5만 원';
 const TYPE_DOUBLE={혼복:1,남복:1,여복:1};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -262,6 +264,7 @@ let db=null, admin=false;
 let cfg=null, rounds={nov:null,dec:null}, picks={};
 let view={tab:'pick',round:'nov',rank:'all',ed:'dec'};
 try{const v=JSON.parse(localStorage.getItem('pk_view')||'{}');Object.assign(view,v);}catch(e){}
+if(!ROUNDS.includes(view.round))view.round='nov';if(!ROUNDS.includes(view.ed))view.ed=DV;if(view.rank!=='all'&&!ROUNDS.includes(view.rank))view.rank='all';
 function keepView(){try{localStorage.setItem('pk_view',JSON.stringify(view));}catch(e){}}
 let meId=''; try{meId=localStorage.getItem('pk_me')||'';}catch(e){}
 
@@ -291,7 +294,7 @@ function scoreFor(keys){
     .map((r,i,a)=>{r.rank=(i&&a[i-1].rate===r.rate&&a[i-1].c===r.c)?a[i-1].rank:i+1;return r;});
 }
 function voteHTML(k,g){let ca=0,cb=0;people().forEach(p=>{const v=pickDoc(k,p.id)[g.no];if(v==='A')ca++;if(v==='B')cb++;});const n=ca+cb;if(!n)return '<span class="vt0">아직 예측 없음</span>';const pa=Math.round(ca/n*100),pb=100-pa;const la=g.free?'1조':teamName('A'),lb=g.free?'2조':teamName('B');return `<div class="vote"><span class="va">${esc(la)} <b>${pa}%</b></span><span class="tally"><i style="width:${pa}%;background:var(--a)"></i><i style="width:${pb}%;background:var(--b)"></i></span><span class="vb"><b>${pb}%</b> ${esc(lb)}</span><small>${n}명</small></div>`;}
-function teamWins(k){let a=0,b=0;R(k).games.forEach(g=>{const r=resOf(k,g.no);if(r&&r.w==='A')a++;if(r&&r.w==='B')b++;});return{a,b};}
+function teamWins(k){let a=0,b=0;R(k).games.forEach(g=>{if(g.free)return;const r=resOf(k,g.no);if(r&&r.w==='A')a++;if(r&&r.w==='B')b++;});return{a,b};}
 const pct=x=>(Math.round(x*1000)/10).toFixed(1)+'%';
 const won=n=>(n*5000).toLocaleString('ko-KR')+'원';
 
@@ -300,7 +303,7 @@ function renderSeg(){
   $$('[data-roundseg]').forEach(el=>{el.innerHTML=ROUNDS.map(k=>`<button data-k="${k}" aria-pressed="${view.round===k}">${esc(label(k))}</button>`).join('');});
 }
 function sidesHTML(g,cls){
-  const t=s=>`<small>${esc(teamName(s))}</small>${(s==='A'?g.a:g.b).map(esc).join(' · ')}`;
+  const t=s=>`<small>${g.free?(s==='A'?'1조':'2조'):esc(teamName(s))}</small>${(s==='A'?g.a:g.b).map(esc).join(' · ')}`;
   return `<button class="side A ${cls.A||''}" data-s="A" ${cls.dis?'disabled':''}>${t('A')}</button><span class="vs">VS</span><button class="side B ${cls.B||''}" data-s="B" ${cls.dis?'disabled':''}>${t('B')}</button>`;
 }
 function renderPick(){
@@ -352,7 +355,7 @@ function renderRank(){
   const rows=scoreFor(keys), basis=(cfg&&cfg.basis)||'all';
   const decN=keys.reduce((s,k)=>s+R(k).games.filter(g=>decided(k,g.no)).length,0);
   const totN=keys.reduce((s,k)=>s+R(k).games.length,0);
-  const ttl=view.rank==='nov'?'11월 중간정산':view.rank==='dec'?'12월 결과':'최종 통합 순위 (11월 + 12월)';
+  const ttl=view.rank==='nov'?'11월 중간정산':view.rank===DV?'12월 결과':'최종 통합 순위 (11월 + 12월)';
   $('#rankNote').textContent=`${ttl} · 결과 기록 ${decN}/${totN}경기 · ${basis==='all'?'예측률 = 적중 ÷ 결과가 나온 전체 경기':'예측률 = 적중 ÷ 내가 예측한 경기'} · 동률이면 적중 수 순`;
   const byCols=view.rank==='all';
   const head=`<tr><th>순위</th><th style="text-align:left">이름</th>${byCols?'<th>11월</th><th>12월</th>':''}<th>적중</th><th>예측</th><th style="text-align:right">예측률</th></tr>`;
@@ -363,7 +366,7 @@ function renderRank(){
 }
 function copyText(){
   const keys=view.rank==='all'?ROUNDS:[view.rank];const rows=scoreFor(keys);
-  const ttl=view.rank==='nov'?'11월 중간정산':view.rank==='dec'?'12월 결과':'최종 순위 (11월+12월)';
+  const ttl=view.rank==='nov'?'11월 중간정산':view.rank===DV?'12월 결과':'최종 순위 (11월+12월)';
   const lines=[`🏓 PIKLADI 승부예측 ${ttl}`,''];
   rows.forEach(r=>{const md=r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':`${r.rank}위`;lines.push(`${md} ${r.name}  ${r.c}개 적중 · ${r.den?pct(r.rate):'-'}`);});
   lines.push('');const s={a:0,b:0};keys.forEach(k=>{const w=teamWins(k);s.a+=w.a;s.b+=w.b;});
@@ -377,9 +380,9 @@ function renderSetup(){
   $('#people').innerHTML=people().map(p=>`<span class="chip">${esc(p.name)}<button data-del="${esc(p.id)}" aria-label="${esc(p.name)} 삭제">✕</button></span>`).join('');
   $('#edSeg').innerHTML=ROUNDS.map(k=>`<button data-k="${k}" aria-pressed="${view.ed===k}">${esc(label(k))}</button>`).join('');
   const tm=(cfg&&cfg.teams)||{A:[],B:[]}, rd=R(view.ed);
-  const sel=(list,v,i)=>`<select data-i="${i}">${list.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}</select>`;
+  const ALL=[...new Set([...tm.A,...tm.B])];const sel=(list,v,i)=>`<select data-i="${i}">${list.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}</select>`;
   $('#editor').innerHTML=rd.games.map((g,gi)=>{const n=TYPE_DOUBLE[g.type]?2:1;
-    return `<div class="ged" data-gi="${gi}"><b>${g.no}</b><select data-type="1">${['혼복','남복','여복','남단','여단'].map(t=>`<option ${t===g.type?'selected':''}>${t}</option>`).join('')}</select><div class="ps a" data-side="a">${[...Array(n)].map((_,i)=>sel(tm.A,g.a[i],i)).join('')}</div><div class="ps b" data-side="b">${[...Array(n)].map((_,i)=>sel(tm.B,g.b[i],i)).join('')}</div></div>`;}).join('')||'<p class="note">대진이 없습니다. 11월 대진을 복사해 시작하세요.</p>';
+    return `<div class="ged" data-gi="${gi}"><b>${g.no}</b><select data-type="1">${['혼복','남복','여복','남단','여단'].map(t=>`<option ${t===g.type?'selected':''}>${t}</option>`).join('')}</select><div class="ps a" data-side="a">${[...Array(n)].map((_,i)=>sel(g.free?ALL:tm.A,g.a[i],i)).join('')}</div><div class="ps b" data-side="b">${[...Array(n)].map((_,i)=>sel(g.free?ALL:tm.B,g.b[i],i)).join('')}</div></div>`;}).join('')||'<p class="note">대진이 없습니다. 11월 대진을 복사해 시작하세요.</p>';
 }
 function render(){
   $$('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.tab===view.tab));
@@ -431,7 +434,7 @@ $('#me').addEventListener('change',e=>{meId=e.target.value;try{localStorage.setI
 $('#btnAddPerson').addEventListener('click',()=>{const n=$('#newName').value.trim();if(!n)return;const c=clone(cfg);c.predictors=c.predictors||[];if(c.predictors.some(p=>p.name===n)){toast('이미 있는 이름입니다');return;}
   const id='p'+Date.now().toString(36);c.predictors.push({id,name:n});$('#newName').value='';saveCfg(c);});
 $('#btnCopyNov').addEventListener('click',e=>{const b=e.currentTarget;if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='12월 대진을 덮어씁니다. 한 번 더 누르세요';setTimeout(()=>{b.dataset.c='';b.textContent='11월 대진을 12월로 복사';},3000);return;}
-  b.dataset.c='';b.textContent='11월 대진을 12월로 복사';const rd=clone(R('dec'));rd.games=clone(R('nov').games);rd.label=rd.label||'12월';saveRound('dec',rd).then(()=>toast('복사했습니다'));});
+  b.dataset.c='';b.textContent='11월 대진을 12월로 복사';const rd=clone(R(DV));rd.games=clone(R('nov').games);rd.label=rd.label||'12월';saveRound(DV,rd).then(()=>toast('복사했습니다'));});
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.matches('#roundCtl input[type=datetime-local]')){const k=t.closest('[data-k]').dataset.k;const rd=clone(R(k));rd.deadline=t.value?t.value+':00+09:00':'';saveRound(k,rd).then(()=>toast(t.value?`${label(k)} 마감 시각 저장`:'마감 시각 삭제'));return;}
